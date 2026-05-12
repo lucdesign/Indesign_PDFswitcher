@@ -58,6 +58,17 @@ function decodeName(filePath) {
     catch (e) { return File(filePath).name; }
 }
 
+// Gesamtseitenzahl via Spotlight
+function getTotalPages(filePath) {
+    try {
+        var path = File(filePath).fsName;
+        var script = 'do shell script "mdls -name kMDItemNumberOfPages \'' + path + '\'"';
+        var result = app.doScript(script, ScriptLanguage.APPLESCRIPT_LANGUAGE);
+        var match = result.match(/=\s*(\d+)/);
+        return match ? parseInt(match[1], 10) : null;
+    } catch (e) { return null; }
+}
+
 // Gesamtseitenanzeige aktualisieren
 function updateTotalLabel() {
     totalLabel.text = totalPages ? ("/ " + totalPages) : "";
@@ -83,20 +94,13 @@ function goToPage(page) {
     var r = getPDF();
     if (!r) return;
     try {
-        var prevPage = r.graphic.pdfAttributes.pageNumber;
         if (page < 1) return;
+        if (totalPages && page > totalPages) page = totalPages;
         app.pdfPlacePreferences.pageNumber = page;
         r.sel.place(r.graphic.itemLink.filePath, false);
         var newPage = r.sel.allGraphics[0].pdfAttributes.pageNumber;
         pageInput.text = String(newPage);
-        // Letzte Seite erkennen: InDesign klemmt wenn keine weitere Seite existiert
-        if (newPage === prevPage && page > prevPage) {
-            totalPages = newPage;
-            updateTotalLabel();
-            fileLabel.text = "Letzte Seite erreicht";
-        } else {
-            fileLabel.text = decodeName(r.graphic.itemLink.filePath);
-        }
+        fileLabel.text = decodeName(r.graphic.itemLink.filePath);
     } catch (e) {
         fileLabel.text = "Fehler: " + e.message;
     }
@@ -123,9 +127,11 @@ pageInput.onEnterKey = function () {
 };
 
 // Nur oeffnen wenn ein PDF-Rahmen ausgewaehlt ist
-if (!getPDF()) {
+var initial = getPDF();
+if (!initial) {
     alert("Bitte einen Rahmen mit eingebettetem PDF auswaehlen.");
 } else {
+    totalPages = getTotalPages(initial.graphic.itemLink.filePath);
     refresh();
     w.center();
     w.show();
