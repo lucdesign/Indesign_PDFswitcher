@@ -24,10 +24,11 @@ var prevBtn = navGroup.add("button", undefined, "\u25C0");
 prevBtn.size = [44, 32];
 prevBtn.helpTip = "Vorherige Seite";
 
-var pageLabel = navGroup.add("statictext", undefined, "-");
-pageLabel.size = [70, 22];
-pageLabel.justify = "center";
-pageLabel.graphics.font = ScriptUI.newFont("dialog", "BOLD", 13);
+var pageInput = navGroup.add("edittext", undefined, "-");
+pageInput.size = [70, 24];
+pageInput.justify = "center";
+pageInput.graphics.font = ScriptUI.newFont("dialog", "BOLD", 13);
+pageInput.helpTip = "Seitenzahl eingeben und Enter druecken";
 
 var nextBtn = navGroup.add("button", undefined, "\u25B6");
 nextBtn.size = [44, 32];
@@ -51,36 +52,58 @@ function refresh() {
     var r = getPDF();
     if (!r) {
         fileLabel.text = "Kein PDF ausgewaehlt";
-        pageLabel.text = "-";
+        pageInput.text = "-";
         return null;
     }
     fileLabel.text = File(r.graphic.itemLink.filePath).name;
-    pageLabel.text = "Seite " + r.graphic.pdfAttributes.pageNumber;
+    pageInput.text = String(r.graphic.pdfAttributes.pageNumber);
     return r;
 }
 
-// Seite umschalten
-function switchPage(direction) {
-    var r = refresh();
-    if (!r) return;
+// Zu bestimmter Seite springen
+function goToPage(r, page) {
     try {
-        var cur = r.graphic.pdfAttributes.pageNumber;
-        var next = cur + direction;
-        if (next < 1) return;
-        app.pdfPlacePreferences.pageNumber = next;
+        if (page < 1) return;
+        app.pdfPlacePreferences.pageNumber = page;
         r.sel.place(r.graphic.itemLink.filePath, false);
         var newPage = r.sel.allGraphics[0].pdfAttributes.pageNumber;
-        pageLabel.text = "Seite " + newPage;
-        if (newPage === cur && direction === 1) {
-            fileLabel.text = "Letzte Seite erreicht";
+        pageInput.text = String(newPage);
+        if (newPage === r.graphic.pdfAttributes.pageNumber && page !== r.graphic.pdfAttributes.pageNumber) {
+            fileLabel.text = "Seite nicht vorhanden";
+        } else if (newPage !== page) {
+            fileLabel.text = "Letzte Seite: " + newPage;
+        } else {
+            fileLabel.text = File(r.sel.allGraphics[0].itemLink.filePath).name;
         }
     } catch (e) {
         fileLabel.text = "Fehler: " + e.message;
     }
 }
 
+// Seite umschalten
+function switchPage(direction) {
+    var r = getPDF();
+    if (!r) return;
+    var cur = r.graphic.pdfAttributes.pageNumber;
+    var next = cur + direction;
+    if (next < 1) return;
+    goToPage(r, next);
+}
+
 prevBtn.onClick = function () { switchPage(-1); };
 nextBtn.onClick = function () { switchPage(1); };
+
+// Enter im Eingabefeld
+pageInput.onEnterKey = function () {
+    var r = getPDF();
+    if (!r) return;
+    var page = parseInt(pageInput.text, 10);
+    if (isNaN(page) || page < 1) {
+        pageInput.text = String(r.graphic.pdfAttributes.pageNumber);
+        return;
+    }
+    goToPage(r, page);
+};
 
 // Nur oeffnen wenn ein PDF-Rahmen ausgewaehlt ist
 if (!getPDF()) {
