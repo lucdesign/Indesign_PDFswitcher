@@ -98,9 +98,9 @@ function goToPage(page) {
         if (totalPages && page > totalPages) page = totalPages;
         app.pdfPlacePreferences.pageNumber = page;
         r.sel.place(r.graphic.itemLink.filePath, false);
-        var newPage = r.sel.allGraphics[0].pdfAttributes.pageNumber;
-        pageInput.text = String(newPage);
-        fileLabel.text = decodeName(r.graphic.itemLink.filePath);
+        var newGraphic = r.sel.allGraphics[0];
+        pageInput.text = String(newGraphic.pdfAttributes.pageNumber);
+        fileLabel.text = decodeName(newGraphic.itemLink.filePath);
     } catch (e) {
         fileLabel.text = "Fehler: " + e.message;
     }
