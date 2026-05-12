@@ -30,9 +30,14 @@ pageInput.justify = "center";
 pageInput.graphics.font = ScriptUI.newFont("dialog", "BOLD", 13);
 pageInput.helpTip = "Seitenzahl eingeben und Enter druecken";
 
+var totalLabel = navGroup.add("statictext", undefined, "");
+totalLabel.size = [40, 22];
+
 var nextBtn = navGroup.add("button", undefined, "\u25B6");
 nextBtn.size = [44, 32];
 nextBtn.helpTip = "Naechste Seite";
+
+var totalPages = null;
 
 // Selektion pruefen
 function getPDF() {
@@ -47,33 +52,45 @@ function getPDF() {
     } catch (e) { return null; }
 }
 
+// Gesamtseitenzahl einmalig per Probe ermitteln
+function probeTotalPages(r) {
+    try {
+        app.pdfPlacePreferences.pageNumber = 99999;
+        r.sel.place(r.graphic.itemLink.filePath, false);
+        var total = r.sel.allGraphics[0].pdfAttributes.pageNumber;
+        app.activeDocument.undo();
+        return total;
+    } catch (e) { return null; }
+}
+
 // Anzeige aktualisieren
 function refresh() {
     var r = getPDF();
     if (!r) {
         fileLabel.text = "Kein PDF ausgewaehlt";
         pageInput.text = "-";
+        totalLabel.text = "";
         return null;
     }
     fileLabel.text = File(r.graphic.itemLink.filePath).name;
     pageInput.text = String(r.graphic.pdfAttributes.pageNumber);
+    if (totalPages) totalLabel.text = "/ " + totalPages;
     return r;
 }
 
 // Zu bestimmter Seite springen
-function goToPage(r, page) {
+function goToPage(page) {
+    var r = getPDF();
+    if (!r) return;
     try {
         if (page < 1) return;
+        if (totalPages && page > totalPages) page = totalPages;
         app.pdfPlacePreferences.pageNumber = page;
         r.sel.place(r.graphic.itemLink.filePath, false);
         var newPage = r.sel.allGraphics[0].pdfAttributes.pageNumber;
         pageInput.text = String(newPage);
-        if (newPage === r.graphic.pdfAttributes.pageNumber && page !== r.graphic.pdfAttributes.pageNumber) {
-            fileLabel.text = "Seite nicht vorhanden";
-        } else if (newPage !== page) {
+        if (totalPages && newPage === totalPages && page > totalPages) {
             fileLabel.text = "Letzte Seite: " + newPage;
-        } else {
-            fileLabel.text = File(r.sel.allGraphics[0].itemLink.filePath).name;
         }
     } catch (e) {
         fileLabel.text = "Fehler: " + e.message;
@@ -85,30 +102,28 @@ function switchPage(direction) {
     var r = getPDF();
     if (!r) return;
     var cur = r.graphic.pdfAttributes.pageNumber;
-    var next = cur + direction;
-    if (next < 1) return;
-    goToPage(r, next);
+    goToPage(cur + direction);
 }
 
 prevBtn.onClick = function () { switchPage(-1); };
 nextBtn.onClick = function () { switchPage(1); };
 
-// Enter im Eingabefeld
 pageInput.onEnterKey = function () {
-    var r = getPDF();
-    if (!r) return;
     var page = parseInt(pageInput.text, 10);
-    if (isNaN(page) || page < 1) {
-        pageInput.text = String(r.graphic.pdfAttributes.pageNumber);
+    var r = getPDF();
+    if (!r || isNaN(page) || page < 1) {
+        if (r) pageInput.text = String(r.graphic.pdfAttributes.pageNumber);
         return;
     }
-    goToPage(r, page);
+    goToPage(page);
 };
 
 // Nur oeffnen wenn ein PDF-Rahmen ausgewaehlt ist
-if (!getPDF()) {
+var initial = getPDF();
+if (!initial) {
     alert("Bitte einen Rahmen mit eingebettetem PDF auswaehlen.");
 } else {
+    totalPages = probeTotalPages(initial);
     refresh();
     w.center();
     w.show();
