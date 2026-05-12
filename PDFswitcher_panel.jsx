@@ -52,15 +52,15 @@ function getPDF() {
     } catch (e) { return null; }
 }
 
-// Gesamtseitenzahl einmalig per Probe ermitteln
-function probeTotalPages(r) {
-    try {
-        app.pdfPlacePreferences.pageNumber = 99999;
-        r.sel.place(r.graphic.itemLink.filePath, false);
-        var total = r.sel.allGraphics[0].pdfAttributes.pageNumber;
-        app.activeDocument.undo();
-        return total;
-    } catch (e) { return null; }
+// Dateiname dekodieren
+function decodeName(filePath) {
+    try { return decodeURIComponent(File(filePath).name); }
+    catch (e) { return File(filePath).name; }
+}
+
+// Gesamtseitenanzeige aktualisieren
+function updateTotalLabel() {
+    totalLabel.text = totalPages ? ("/ " + totalPages) : "";
 }
 
 // Anzeige aktualisieren
@@ -72,9 +72,9 @@ function refresh() {
         totalLabel.text = "";
         return null;
     }
-    fileLabel.text = File(r.graphic.itemLink.filePath).name;
+    fileLabel.text = decodeName(r.graphic.itemLink.filePath);
     pageInput.text = String(r.graphic.pdfAttributes.pageNumber);
-    if (totalPages) totalLabel.text = "/ " + totalPages;
+    updateTotalLabel();
     return r;
 }
 
@@ -83,14 +83,19 @@ function goToPage(page) {
     var r = getPDF();
     if (!r) return;
     try {
+        var prevPage = r.graphic.pdfAttributes.pageNumber;
         if (page < 1) return;
-        if (totalPages && page > totalPages) page = totalPages;
         app.pdfPlacePreferences.pageNumber = page;
         r.sel.place(r.graphic.itemLink.filePath, false);
         var newPage = r.sel.allGraphics[0].pdfAttributes.pageNumber;
         pageInput.text = String(newPage);
-        if (totalPages && newPage === totalPages && page > totalPages) {
-            fileLabel.text = "Letzte Seite: " + newPage;
+        // Letzte Seite erkennen: InDesign klemmt wenn keine weitere Seite existiert
+        if (newPage === prevPage && page > prevPage) {
+            totalPages = newPage;
+            updateTotalLabel();
+            fileLabel.text = "Letzte Seite erreicht";
+        } else {
+            fileLabel.text = decodeName(r.graphic.itemLink.filePath);
         }
     } catch (e) {
         fileLabel.text = "Fehler: " + e.message;
@@ -101,8 +106,7 @@ function goToPage(page) {
 function switchPage(direction) {
     var r = getPDF();
     if (!r) return;
-    var cur = r.graphic.pdfAttributes.pageNumber;
-    goToPage(cur + direction);
+    goToPage(r.graphic.pdfAttributes.pageNumber + direction);
 }
 
 prevBtn.onClick = function () { switchPage(-1); };
@@ -119,11 +123,9 @@ pageInput.onEnterKey = function () {
 };
 
 // Nur oeffnen wenn ein PDF-Rahmen ausgewaehlt ist
-var initial = getPDF();
-if (!initial) {
+if (!getPDF()) {
     alert("Bitte einen Rahmen mit eingebettetem PDF auswaehlen.");
 } else {
-    totalPages = probeTotalPages(initial);
     refresh();
     w.center();
     w.show();
