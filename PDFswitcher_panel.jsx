@@ -64,7 +64,7 @@ function getTotalPages(filePath) {
         var path = File(filePath).fsName;
         var script = 'do shell script "mdls -name kMDItemNumberOfPages \'' + path + '\'"';
         var result = app.doScript(script, ScriptLanguage.APPLESCRIPT_LANGUAGE);
-        var match = result.match(/=\s*(\d+)/);
+        var match = result.match(new RegExp("=\\s*(\\d+)"));
         return match ? parseInt(match[1], 10) : null;
     } catch (e) { return null; }
 }
